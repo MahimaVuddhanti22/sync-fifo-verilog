@@ -1,0 +1,44 @@
+module sync_fifo #(
+    parameter DATA_W = 8,
+    parameter DEPTH  = 16,
+    parameter ADDR_W = 4
+)(
+    input  clk, rst,
+    input  wr_en, rd_en,
+    input  [DATA_W-1:0] din,
+    output reg [DATA_W-1:0] dout,
+    output full, empty
+);
+    reg [DATA_W-1:0] mem [0:DEPTH-1];
+    reg [ADDR_W-1:0] wr_ptr, rd_ptr;
+    reg [ADDR_W:0]   count;
+
+    assign full  = (count == DEPTH);
+    assign empty = (count == 0);
+
+    wire do_wr = wr_en && !full;
+    wire do_rd = rd_en && !empty;
+
+    always @(posedge clk) begin
+        if (rst) begin
+            wr_ptr <= 0;
+            rd_ptr <= 0;
+            count  <= 0;
+            dout   <= 0;
+        end else begin
+            if (do_wr) begin
+                mem[wr_ptr] <= din;
+                wr_ptr <= wr_ptr + 1;
+            end
+            if (do_rd) begin
+                dout <= mem[rd_ptr];
+                rd_ptr <= rd_ptr + 1;
+            end
+            case ({do_wr, do_rd})
+                2'b10:   count <= count + 1;
+                2'b01:   count <= count - 1;
+                default: count <= count;
+            endcase
+        end
+    end
+endmodule

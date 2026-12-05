@@ -1,0 +1,45 @@
+`timescale 1ns/1ps
+module sync_fifo_tb;
+    reg clk = 0, rst = 1, wr_en = 0, rd_en = 0;
+    reg  [7:0] din = 0;
+    wire [7:0] dout;
+    wire full, empty;
+    integer i, errors = 0;
+
+    sync_fifo dut (clk, rst, wr_en, rd_en, din, dout, full, empty);
+
+    always #5 clk = ~clk;
+
+    initial begin
+        #22 rst = 0;
+
+        // Write 16 values
+        for (i = 0; i < 16; i = i + 1) begin
+            @(negedge clk);
+            wr_en = 1; din = i + 8'd10;
+        end
+        @(negedge clk); wr_en = 0;
+        if (!full) begin $display("FAIL: full flag not set"); errors = errors + 1; end
+
+        // Try one extra write (must be ignored)
+        @(negedge clk); wr_en = 1; din = 8'hFF;
+        @(negedge clk); wr_en = 0;
+
+        // Read back and compare
+        for (i = 0; i < 16; i = i + 1) begin
+            @(negedge clk); rd_en = 1;
+            @(negedge clk);
+            if (dout !== i + 8'd10) begin
+                $display("FAIL: index %0d got %0d expected %0d", i, dout, i + 10);
+                errors = errors + 1;
+            end
+        end
+        rd_en = 0;
+        @(negedge clk);
+        if (!empty) begin $display("FAIL: empty flag not set"); errors = errors + 1; end
+
+        if (errors == 0) $display("ALL TESTS PASSED");
+        else             $display("TOTAL ERRORS = %0d", errors);
+        $finish;
+    end
+endmodule
